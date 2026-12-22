@@ -17,16 +17,17 @@
 
   /* Texte en ligne : formules, gras, italique, code. */
   function inline(s) {
-    var parts = String(s).split(/(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$)/g);
-    return parts.map(function (p, i) {
-      if (i % 2 === 1) {
-        return p.slice(0, 2) === '$$' ? tex(p.slice(2, -2), true) : tex(p.slice(1, -1), false);
-      }
-      return esc(p)
-        .replace(/`([^`]+)`/g, '<code>$1</code>')
-        .replace(/\*\*([^*]+?)\*\*/g, '<strong>$1</strong>')
-        .replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?!\w)/g, '$1<em>$2</em>');
-    }).join('');
+    // Les formules sont mises de côté pour que le gras puisse les englober.
+    var maths = [];
+    var t = String(s).replace(/\$\$[\s\S]+?\$\$|\$[^$\n]+?\$/g, function (m) {
+      maths.push(m.slice(0, 2) === '$$' ? tex(m.slice(2, -2), true) : tex(m.slice(1, -1), false));
+      return '\u0001' + (maths.length - 1) + '\u0002';
+    });
+    t = esc(t)
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\*\*(\S(?:.*?\S)??)\*\*/g, '<strong>$1</strong>')
+      .replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?!\w)/g, '$1<em>$2</em>');
+    return t.replace(/\u0001(\d+)\u0002/g, function (_, i) { return maths[+i]; });
   }
 
   function isTableSep(line) { return /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(line); }
@@ -71,7 +72,9 @@
       i++;
     }
     var tag = ordered ? 'ol' : 'ul';
-    var html = '<' + tag + '>' + items.map(function (it) {
+    // Une liste numérotée coupée par un paragraphe ou une formule reprend à son vrai numéro.
+    var first = ordered ? parseInt(lines[start].trim(), 10) : 1;
+    var html = '<' + tag + (first > 1 ? ' start="' + first + '"' : '') + '>' + items.map(function (it) {
       return '<li>' + inline(it.text) + (it.sub || '') + '</li>';
     }).join('') + '</' + tag + '>';
     return { html: html, next: i };
