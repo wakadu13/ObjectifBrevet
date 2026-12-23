@@ -17,16 +17,24 @@
 
   /* Texte en ligne : formules, gras, italique, code. */
   function inline(s) {
-    // Les formules sont mises de côté pour que le gras puisse les englober.
+    // Formules, images et liens sont mis de côté pour que le gras puisse les englober.
     var maths = [];
-    var t = String(s).replace(/\$\$[\s\S]+?\$\$|\$[^$\n]+?\$/g, function (m) {
+    var t = String(s).replace(/!\[([^\]]*)\]\(([^\s)]+)(?:\s+"(\d+)x(\d+)")?\)/g, function (_, alt, src, w, hh) {
+      maths.push('<img class="doc" loading="lazy" decoding="async" src="' + esc(src) + '" alt="' + esc(alt) + '"' + (w ? ' width="' + w + '" height="' + hh + '"' : '') + '>');
+      return '\u0001' + (maths.length - 1) + '\u0002';
+    }).replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, function (_, txt, url) {
+      maths.push('<a href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(txt) + '</a>');
+      return '\u0001' + (maths.length - 1) + '\u0002';
+    }).replace(/\$\$[\s\S]+?\$\$|\$[^$\n]+?\$/g, function (m) {
       maths.push(m.slice(0, 2) === '$$' ? tex(m.slice(2, -2), true) : tex(m.slice(1, -1), false));
       return '\u0001' + (maths.length - 1) + '\u0002';
     });
     t = esc(t)
       .replace(/`([^`]+)`/g, '<code>$1</code>')
       .replace(/\*\*(\S(?:.*?\S)??)\*\*/g, '<strong>$1</strong>')
+      .replace(/__(\S(?:.*?\S)??)__/g, '<u>$1</u>')
       .replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?!\w)/g, '$1<em>$2</em>');
+    t = t.replace(/\n/g, '<br>');
     return t.replace(/\u0001(\d+)\u0002/g, function (_, i) { return maths[+i]; });
   }
 
@@ -84,7 +92,7 @@
     if (!src) return '';
     var lines = String(src).replace(/\r/g, '').split('\n');
     var out = [], i = 0, para = [];
-    function flush() { if (para.length) { out.push('<p>' + para.map(inline).join('<br>') + '</p>'); para = []; } }
+    function flush() { if (para.length) { out.push('<p>' + inline(para.join('\n')) + '</p>'); para = []; } }
 
     while (i < lines.length) {
       var line = lines[i];

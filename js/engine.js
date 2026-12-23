@@ -32,7 +32,7 @@
   var profile = null; // données du profil courant
 
   function blankProfile() {
-    return { settings: { espagnol: true, newPerDay: 0 }, items: {}, chapters: {}, exos: {}, log: {}, blancs: [], notes: {} };
+    return { settings: { espagnol: true, newPerDay: 0 }, items: {}, chapters: {}, exos: {}, log: {}, blancs: [], notes: {}, encours: null };
   }
   function saveMeta() { save(KEY, meta); }
   function saveProfile() { if (meta.current) save(KEY + '.p.' + meta.current, profile); }
@@ -303,8 +303,9 @@
 
   function streak() {
     var t = today(), n = 0;
-    if (!profile.log[t] || !profile.log[t].r) t--;
-    while (profile.log[t] && profile.log[t].r > 0) { n++; t--; }
+    var worked = function (d) { var l = profile.log[d]; return !!l && (l.r > 0 || l.x > 0); };
+    if (!worked(t)) t--;
+    while (worked(t)) { n++; t--; }
     return n;
   }
 
@@ -312,7 +313,9 @@
   function exoState(id) { return profile.exos[id]; }
   function gradeExo(id, s) {
     profile.exos[id] = { s: s, d: today() };
-    startChapter(id.split(':')[0]);
+    // Les exercices d'un chapitre (« chapitre:e2 ») ouvrent ce chapitre ; les annales ne l'ouvrent pas.
+    if (id.indexOf(':') > 0) startChapter(id.split(':')[0]);
+    var lg = logToday(); lg.x = (lg.x || 0) + 1;
     saveProfile();
   }
 

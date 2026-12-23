@@ -34,12 +34,21 @@
     else document.documentElement.setAttribute('data-theme', t);
   }
 
+  function onLeave(fn) { var prev = cleanup; cleanup = function () { if (prev) prev(); fn(); }; }
+
+  var A = window.Annales({
+    app: app, h: h, md: md, esc: esc, toast: toast, plural: plural, meter: meter, subjectChip: subjectChip, go: go, onLeave: onLeave,
+    exoStatus: exoStatus, notFound: function () { viewNotFound(); }
+  });
+
   /* ---------- Navigation ---------- */
   var NAV = [
     { hash: '#/', label: 'Accueil', icon: '🏠' },
     { hash: '#/matieres', label: 'Matières', icon: '📚' },
     { hash: '#/session', label: 'Réviser', icon: '🔁' },
-    { hash: '#/brevet', label: 'Brevet', icon: '📝' },
+    { hash: '#/annales', label: 'Annales', icon: '📝' },
+    { hash: '#/approfondir', label: 'Approfondir', icon: '🚀' },
+    { hash: '#/brevet', label: 'Brevet blanc', icon: '⏱️' },
     { hash: '#/suivi', label: 'Suivi', icon: '📈' }
   ];
   function renderNav(active) {
@@ -98,6 +107,11 @@
     var next = E.nextChapters(3);
     var todo = q.due.length + q.fresh.length;
 
+    var pick = A.suggestion(), again = A.redo(3);
+    var realCard = '<section class="card"><h2>Un vrai exercice du brevet</h2>' + (pick ? '<ul class="chapter-list">' + A.row(pick, true) + '</ul>' : '<p class="muted">Tu as fait toutes les annales. Chapeau.</p>') +
+      (again.length ? '<h3>À refaire</h3><ul class="chapter-list">' + again.map(function (a) { return A.row(a, true); }).join('') + '</ul>' : '') +
+      '<p class="small"><a href="#/annales">Toutes les annales</a> · <a href="#/approfondir">Approfondir</a> · <a href="#/brevet">Sujet chronométré</a></p></section>';
+
     var countdown = left > 0
       ? '<div class="count-num">J-' + left + '</div><div class="count-label">avant le brevet · ' + fmtDate(OB.exam.start, { day: 'numeric', month: 'long', year: 'numeric' }) + '</div>'
       : left === 0 ? '<div class="count-num">Jour J</div><div class="count-label">Bonne chance, tu es prêt.</div>'
@@ -106,7 +120,7 @@
     var phaseMsg = plan.phase === 'learning'
       ? 'Pour tout voir à temps : environ <strong>' + plural(plan.chaptersPerWeek, 'nouveau chapitre', 'nouveaux chapitres') + ' par semaine</strong> et <strong>' + plan.newPerDay + ' nouvelles questions par jour</strong>. Les trois dernières semaines sont gardées pour les révisions générales.'
       : plan.phase === 'final'
-        ? 'Dernière ligne droite : plus de nouveau chapitre, on consolide. Fais tes révisions du jour et un sujet type brevet par matière.'
+        ? 'Dernière ligne droite : plus de nouveau chapitre, on consolide. Fais tes révisions du jour et un sujet complet par matière.'
         : 'La session est passée. Tu peux continuer à t\'entraîner librement.';
 
     var sessionCard;
@@ -120,8 +134,8 @@
         (next[0] ? '<a class="btn primary big" href="#/chapitre/' + next[0].id + '">Commencer : ' + esc(next[0].title) + '</a>' : '');
     } else {
       sessionCard = '<h2>Séance du jour terminée</h2><p>' + (lg.r ? 'Bravo, ' + plural(lg.r, 'réponse', 'réponses') + ' aujourd\'hui. ' : '') +
-        'Rien d\'autre à revoir pour l\'instant. Profites-en pour découvrir un nouveau chapitre ou faire un exercice type brevet.</p>' +
-        (next[0] ? '<a class="btn primary" href="#/chapitre/' + next[0].id + '">Nouveau chapitre : ' + esc(next[0].title) + '</a>' : '<a class="btn primary" href="#/brevet">Exercices type brevet</a>');
+        'Rien d\'autre à revoir pour l\'instant. Profites-en pour découvrir un nouveau chapitre ou faire un exercice d\'annales.</p>' +
+        (next[0] ? '<a class="btn primary" href="#/chapitre/' + next[0].id + '">Nouveau chapitre : ' + esc(next[0].title) + '</a>' : '<a class="btn primary" href="#/annales">Faire une annale</a>');
     }
 
     var subjects = E.enabledSubjects().map(function (s) {
@@ -146,7 +160,14 @@
       '<section class="card"><h2>À découvrir ensuite</h2>' + (next.length ? '<ul class="chapter-list">' + next.map(function (c) {
         var s = OB.subject(c.subject);
         return '<li><a href="#/chapitre/' + c.id + '">' + subjectChip(s) + '<span class="ch-title">' + esc(c.title) + '</span></a></li>';
-      }).join('') + '</ul>' : '<p class="muted">Tous les chapitres sont commencés. Place aux révisions et aux sujets type brevet.</p>') + '</section>' +
+      }).join('') + '</ul>' : '<p class="muted">Tous les chapitres sont commencés. Place aux révisions et aux annales.</p>') + '</section>' +
+      realCard +
+      '<section class="card"><h2>Ce que tu peux faire ici</h2><ul class="plain">' +
+      '<li>📚 <strong>Apprendre</strong> : une fiche par <a href="#/matieres">chapitre</a>, puis ses cartes.</li>' +
+      '<li>🔁 <strong>Retenir</strong> : la <a href="#/session">séance du jour</a>, courte mais quotidienne.</li>' +
+      '<li>📝 <strong>S\'entraîner</strong> : de vrais exercices d\'<a href="#/annales">annales</a>, triés par chapitre.</li>' +
+      '<li>🚀 <strong>Se dépasser</strong> : énigmes et problèmes ouverts dans <a href="#/approfondir">Approfondir</a>.</li>' +
+      '<li>⏱️ <strong>Se tester</strong> : un <a href="#/brevet">brevet blanc</a> en temps réel.</li></ul></section>' +
       '<section class="card span2"><h2>Tes matières</h2><div class="subject-rows">' + subjects + '</div></section>' +
       '<section class="card span2"><h2>Calendrier des épreuves ' + OB.exam.session + '</h2><ul class="exam-days">' + OB.exam.days.map(function (d) {
         return '<li><strong>' + fmtDate(d.date) + '</strong><span>' + esc(d.label) + '</span><small>' + esc(d.detail) + '</small></li>';
@@ -180,6 +201,7 @@
     app.innerHTML = '<nav class="crumbs"><a href="#/matieres">Matières</a> › ' + esc(s.name) + '</nav>' +
       '<header class="page-head subject-head" style="--c:' + s.color + '"><span class="subject-ico big" aria-hidden="true">' + s.icon + '</span><div><h1>' + esc(s.name) + '</h1>' +
       '<p class="muted">' + plural(st.chapters, 'chapitre', 'chapitres') + ' · ' + pct(st.mastery) + ' % de maîtrise</p></div></header>' +
+      (A.stats().bySubject[id] ? '<div class="actions"><a class="btn" href="#/annales/' + id + '">📝 Annales de ' + esc(s.short) + ' (' + A.stats().bySubject[id].n + ')</a></div>' : '') +
       (chs.length ? themes.map(function (t) {
         return '<section class="card"><h2>' + esc(t) + '</h2><ul class="chapter-list">' + byTheme[t].map(function (c) {
           var cs = E.chapterStats(c);
@@ -197,7 +219,9 @@
     if (!ch) return viewNotFound();
     var s = OB.subject(ch.subject), cs = E.chapterStats(ch);
     tab = tab || 'cours';
+    var real = A.ofChapter(id);
     var tabs = [['cours', 'Cours'], ['cartes', 'Cartes (' + ch.cards.length + ')'], ['qcm', 'QCM (' + ch.qcm.length + ')'], ['exercices', 'Exercices (' + ch.exercises.length + ')']];
+    if (real.length) tabs.push(['annales', 'Annales (' + real.length + ')']);
     var head = '<nav class="crumbs"><a href="#/matieres">Matières</a> › <a href="#/matiere/' + s.id + '">' + esc(s.name) + '</a> › ' + esc(ch.theme) + '</nav>' +
       '<header class="page-head chapter-head"><div>' + subjectChip(s) + '<h1>' + esc(ch.title) + '</h1></div>' +
       '<div class="chapter-progress">' + meter(cs.mastery, 'Maîtrise du chapitre') + '<span>' + pct(cs.mastery) + ' % · ' + cs.known + '/' + cs.total + ' acquises</span></div></header>' +
@@ -210,7 +234,7 @@
       body = '<article class="card prose">' + md(ch.summary) + '</article>' +
         '<div class="actions">' +
         (cs.read ? '<span class="badge ok">Fiche lue</span>' : '<button class="btn primary" id="read">J\'ai lu la fiche : ajouter ce chapitre à mes révisions</button>') +
-        '<a class="btn" href="#/chapitre/' + id + '/cartes">Voir les cartes</a><a class="btn" href="#/chapitre/' + id + '/qcm">Faire le QCM</a></div>';
+        '<a class="btn" href="#/chapitre/' + id + '/cartes">Voir les cartes</a><a class="btn" href="#/chapitre/' + id + '/qcm">Faire le QCM</a>' + (real.length ? '<a class="btn" href="#/chapitre/' + id + '/annales">Vrais exercices du brevet</a>' : '') + '</div>';
     } else if (tab === 'cartes') {
       body = '<div class="actions"><a class="btn primary" href="#/session/' + id + '/card">S\'entraîner sur ces cartes</a>' +
         '<span class="muted small">Clique sur une carte pour voir la réponse.</span></div>' +
@@ -223,7 +247,7 @@
       body = '<section class="card"><h2>QCM du chapitre</h2><p>' + ch.qcm.length + ' questions corrigées et expliquées. Tes réponses alimentent tes révisions : une question ratée reviendra vite, une question réussie plus tard.</p>' +
         '<div class="actions"><a class="btn primary" href="#/session/' + id + '/qcm">Lancer le QCM</a></div></section>';
     } else if (tab === 'exercices') {
-      body = ch.exercises.map(function (e, i) {
+      body = '<p class="notice">Exercices d\'entraînement rédigés avec une IA pour coller au cours.' + (real.length ? ' Pour de vrais sujets d\'examen, va dans <a href="#/chapitre/' + id + '/annales">Annales (' + real.length + ')</a>.' : '') + '</p>' + ch.exercises.map(function (e, i) {
         var eid = id + ':e' + i, st = E.exoState(eid);
         return '<section class="card exo" data-eid="' + eid + '">' +
           '<header class="exo-head"><h2>' + esc(e.title) + '</h2><div class="exo-tags">' +
@@ -238,7 +262,9 @@
           '</section>';
       }).join('') + '<p class="muted small">Cherche vraiment sur un brouillon avant d\'ouvrir le corrigé : c\'est là que tu progresses.</p>';
     }
+    else if (tab === 'annales') body = '<section class="card" id="bank"></section>';
     app.innerHTML = head + body;
+    if (tab === 'annales') A.chapterTab(id, document.getElementById('bank'));
 
     var readBtn = document.getElementById('read');
     if (readBtn) readBtn.onclick = function () { E.markRead(id); toast('Chapitre ajouté à tes révisions'); viewChapter(id, tab); };
@@ -432,9 +458,18 @@
       var two = E.shuffle(['physique', 'svt', 'techno']).slice(0, 2);
       return pickQcm([two[0]], 10).concat(pickQcm([two[1]], 10));
     } },
-    { id: 'tout', label: 'Brevet blanc complet', desc: '40 questions sur toutes les matières écrites.', n: 40, minutes: 40, pick: function () {
+    { id: 'tout', label: 'Toutes les matières', desc: '40 questions sur toutes les matières écrites.', n: 40, minutes: 40, pick: function () {
       return pickQcm(['maths'], 10).concat(pickQcm(['francais'], 10), pickQcm(['histoire', 'geographie', 'emc'], 10), pickQcm(['physique', 'svt', 'techno'], 10));
     } }
+  ];
+  var LIENS = [
+    ['https://histographie.net/2026/11/14/brevet-blanc-2027-histoire-geographie-emc-sujet-et-corrige/', 'Histoire-géographie et EMC : brevet blanc 2027 n° 1', 'histographie.net, sujet et corrigé au format 2027.'],
+    ['https://histographie.net/2026/12/06/brevet-blanc-n2-dnb-2027-sentrainer-se-corriger-et-progresser/', 'Histoire-géographie et EMC : brevet blanc 2027 n° 2', 'histographie.net, sujet et corrigé au format 2027.'],
+    ['https://des-douits-falaise.college.ac-normandie.fr/IMG/pdf/bb_mai_2015_sujet.pdf', 'Mathématiques : brevet blanc de mai 2015', 'Collège des Douits, Falaise (PDF).'],
+    ['https://des-douits-falaise.college.ac-normandie.fr/IMG/pdf/bb_mars_2014_sujet.pdf', 'Mathématiques : brevet blanc de mars 2014', 'Collège des Douits, Falaise (PDF).'],
+    ['https://zola-cherbourg-en-cotentin.college.ac-normandie.fr/IMG/pdf/sujet_dnb_blanc_technologie_2017.pdf', 'Technologie : brevet blanc 2017', 'Collège Zola, Cherbourg-en-Cotentin (PDF).'],
+    ['https://eduscol.education.gouv.fr/5202/preparer-le-diplome-national-du-brevet-dnb-avec-les-sujets-des-annales', 'Éduscol : annales et sujets de référence', 'Le site du ministère.'],
+    ['https://www.education.gouv.fr/le-diplome-national-du-brevet-10613', 'Ministère : règles du brevet', 'Coefficients, calendrier, organisation.']
   ];
   function pickQcm(subjects, n, preferChapter) {
     var pool = [], pref = [];
@@ -446,43 +481,20 @@
     return pref.concat(pool).slice(0, n);
   }
 
-  function viewBrevet(filter) {
-    var subjects = E.enabledSubjects();
-    var exos = [];
-    E.enabledChapters().forEach(function (ch) {
-      ch.exercises.forEach(function (e, i) { if (e.brevet) exos.push({ ch: ch, e: e, id: ch.id + ':e' + i }); });
-    });
-    var counts = {};
-    exos.forEach(function (x) { counts[x.ch.subject] = (counts[x.ch.subject] || 0) + 1; });
-    var LIMIT = 8;
-    var shown = filter ? exos.filter(function (x) { return x.ch.subject === filter; }) : E.shuffle(exos.filter(function (x) { var s = E.exoState(x.id); return !s || s.s !== 2; })).slice(0, LIMIT);
-    var doneCount = exos.filter(function (x) { var s = E.exoState(x.id); return s && s.s === 2; }).length;
+  function viewBrevet() {
     var blancs = Store.profile().blancs.slice(-5).reverse();
 
-    app.innerHTML = '<header class="page-head"><h1>Type brevet</h1><p class="muted">Épreuves chronométrées, exercices au format de l\'examen, annales officielles et simulateur de mention.</p></header>' +
-      '<section class="card"><h2>Brevets blancs chronométrés</h2><div class="grid blanc-grid">' + BLANCS.map(function (b) {
+    app.innerHTML = '<header class="page-head"><h1>Brevet blanc</h1><p class="muted">De vrais sujets en temps réel, des tests rapides, et ta mention estimée.</p></header>' +
+      A.examsCard() +
+      '<section class="card"><h2>Tests rapides en QCM</h2><p class="muted">Pour réviser vite toute une matière. Questions des chapitres (rédigées avec une IA), notées sur 20.</p><div class="grid blanc-grid">' + BLANCS.map(function (b) {
         return '<button class="blanc" data-id="' + b.id + '"><strong>' + esc(b.label) + '</strong><span>' + esc(b.desc) + '</span><small>' + b.n + ' questions · ' + b.minutes + ' min</small></button>';
       }).join('') + '</div>' +
       (blancs.length ? '<h3>Tes derniers résultats</h3><ul class="plain">' + blancs.map(function (b) {
         return '<li>' + E.dayToDate(b.d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + ' · ' + esc(b.label) + ' : <strong>' + String(b.mark).replace('.', ',') + ' / 20</strong></li>';
       }).join('') + '</ul>' : '') + '</section>' +
 
-      '<section class="card"><h2>Exercices au format du brevet</h2><p class="muted">' + exos.length + ' exercices rédigés dans l\'esprit des sujets d\'examen, avec corrigé détaillé · ' + doneCount + ' réussis.</p>' +
-      '<div class="filters"><a class="pill' + (!filter ? ' active' : '') + '" href="#/brevet">Sélection</a>' + subjects.filter(function (s) { return counts[s.id]; }).map(function (s) {
-        return '<a class="pill' + (filter === s.id ? ' active' : '') + '" href="#/brevet/' + s.id + '">' + s.icon + ' ' + esc(s.short) + ' (' + counts[s.id] + ')</a>';
-      }).join('') + '</div>' +
-      '<ul class="chapter-list">' + shown.map(function (x) {
-        return '<li><a href="#/chapitre/' + x.ch.id + '/exercices">' + subjectChip(OB.subject(x.ch.subject)) +
-          '<span class="ch-title">' + esc(x.e.title) + '<small>' + esc(x.ch.title) + (x.e.points ? ' · ' + x.e.points + ' pts' : '') + '</small></span>' +
-          '<span class="ch-meta">' + exoStatus(E.exoState(x.id)) + '</span></a></li>';
-      }).join('') + '</ul>' + (!filter && exos.length > LIMIT ? '<p class="muted small">Une sélection au hasard parmi ceux qu\'il te reste à réussir. Choisis une matière pour tout voir.</p>' : '') + '</section>' +
-
-      '<section class="card"><h2>Annales officielles</h2><p>Rien ne remplace un vrai sujet fait en temps limité, sur feuille. À partir de mars, fais-en un par matière toutes les deux semaines, puis un par semaine en juin.</p><ul class="links">' +
-      '<li><a href="https://eduscol.education.gouv.fr/5202/preparer-le-diplome-national-du-brevet-dnb-avec-les-sujets-des-annales" target="_blank" rel="noopener">Éduscol — sujets du DNB et sujets de référence</a><small>Site du ministère : sujets des sessions passées et sujets au nouveau format.</small></li>' +
-      '<li><a href="https://www.apmep.fr/" target="_blank" rel="noopener">APMEP — annales de mathématiques</a><small>Rubrique « Annales » puis « Brevet » : tous les sujets de maths avec corrigés, toutes sessions.</small></li>' +
-      '<li><a href="https://www.letudiant.fr/college/annales-du-brevet.html" target="_blank" rel="noopener">L\'Étudiant — annales du brevet</a><small>Sujets et corrigés par matière et par année.</small></li>' +
-      '<li><a href="https://www.education.gouv.fr/le-diplome-national-du-brevet-10613" target="_blank" rel="noopener">Ministère — le diplôme national du brevet</a><small>Règles officielles, coefficients et calendrier.</small></li>' +
-      '</ul></section>' +
+      '<section class="card"><h2>Brevets blancs de professeurs</h2><p>Sujets inédits proposés par des collèges et des professeurs. Ils restent sur leurs sites : ouvre-les et fais-les sur feuille.</p><ul class="links">' +
+      LIENS.map(function (l) { return '<li><a href="' + l[0] + '" target="_blank" rel="noopener">' + esc(l[1]) + '</a><small>' + esc(l[2]) + '</small></li>'; }).join('') + '</ul></section>' +
 
       '<section class="card" id="simu"><h2>Simulateur de mention</h2><p class="muted">Depuis 2026 : contrôle continu de 3<sup>e</sup> pour 40 %, épreuves finales pour 60 %. Entre tes notes (réelles ou visées) sur 20.</p>' +
       '<form class="simu-form" id="simuf"><label><span>Contrôle continu <small>moyenne annuelle de 3<sup>e</sup></small></span><input type="number" min="0" max="20" step="0.1" name="cc" inputmode="decimal"></label>' +
@@ -490,6 +502,7 @@
         return '<label><span>' + esc(p.label) + ' <small>coef. ' + String(p.coef).replace('.', ',') + '</small></span><input type="number" min="0" max="20" step="0.1" name="' + p.id + '" inputmode="decimal"></label>';
       }).join('') + '</form><div id="simu-out" class="simu-out" aria-live="polite"></div></section>';
 
+    A.bindExams(app);
     app.querySelectorAll('.blanc').forEach(function (b) {
       b.onclick = function () {
         var def = BLANCS.filter(function (x) { return x.id === b.dataset.id; })[0];
@@ -523,12 +536,12 @@
   function viewStats() {
     var p = Store.profile(), g = E.globalStats(), plan = E.plan(), t = E.today();
     var days = [], max = 1, totR = 0, totOk = 0;
-    for (var d = t - 29; d <= t; d++) { var lg = p.log[d] || { r: 0, ok: 0 }; days.push({ d: d, r: lg.r, ok: lg.ok }); if (lg.r > max) max = lg.r; totR += lg.r; totOk += lg.ok; }
-    var active = days.filter(function (x) { return x.r > 0; }).length;
+    for (var d = t - 29; d <= t; d++) { var lg = p.log[d] || { r: 0, ok: 0 }; days.push({ d: d, r: lg.r, ok: lg.ok, x: lg.x || 0 }); if (lg.r > max) max = lg.r; totR += lg.r; totOk += lg.ok; }
+    var active = days.filter(function (x) { return x.r > 0 || x.x > 0; }).length;
 
     var bars = days.map(function (x) {
       var date = E.dayToDate(x.d).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
-      var tip = date + ' : ' + plural(x.r, 'réponse', 'réponses') + (x.r ? ', ' + pct(x.ok / x.r) + ' % justes' : '');
+      var tip = date + ' : ' + plural(x.r, 'réponse', 'réponses') + (x.r ? ', ' + pct(x.ok / x.r) + ' % justes' : '') + (x.x ? ', ' + plural(x.x, 'exercice', 'exercices') : '');
       return '<div class="bar-col" tabindex="0" data-tip="' + esc(tip) + '" aria-label="' + esc(tip) + '"><div class="bar" style="height:' + (x.r ? Math.max(4, Math.round(x.r / max * 100)) : 0) + '%"></div></div>';
     }).join('');
 
@@ -541,6 +554,12 @@
       return '<tr><th scope="row"><span aria-hidden="true">' + s.icon + '</span> ' + esc(s.short) + '</th><td class="meter-cell">' + meter(st.mastery, 'Maîtrise en ' + s.short) + '</td>' +
         '<td class="num">' + pct(st.mastery) + ' %</td><td class="num">' + st.started + '/' + st.chapters + '</td><td class="num">' + st.known + '/' + st.total + '</td></tr>';
     }).join('');
+
+    var an = A.stats(), deepRows = E.enabledSubjects().filter(function (s) { return an.bySubject[s.id]; }).map(function (s) {
+      var x = an.bySubject[s.id];
+      return '<tr><th scope="row"><span aria-hidden="true">' + s.icon + '</span> <a href="#/annales/' + s.id + '">' + esc(s.short) + '</a></th><td class="meter-cell">' + meter(x.ok / x.n, 'Annales réussies en ' + s.short) + '</td><td class="num">' + x.ok + '</td><td class="num">' + (x.tried - x.ok) + '</td><td class="num">' + x.n + '</td></tr>';
+    }).join('');
+    var marks = p.blancs.slice(-6).reverse();
 
     var readiness = g.mastery >= 0.8 ? 'Niveau mention très bien en vue : continue les exercices « Objectif mention » et les sujets complets.'
       : g.mastery >= 0.6 ? 'Bonne base. Pour viser la mention très bien, monte chaque matière au-dessus de 80 %.'
@@ -559,6 +578,8 @@
       '<section class="card span2"><h2>Activité des 30 derniers jours</h2><div class="chart"><div class="chart-y">' + max + '</div><div class="bars">' + bars + '</div></div>' +
       '<div class="chart-x"><span>il y a 30 j</span><span>aujourd\'hui</span></div><div class="tip" id="tip" hidden></div><p class="muted small">Nombre de réponses par jour.</p></section>' +
       '<section class="card span2"><h2>Par matière</h2><div class="table-wrap"><table class="stats-table"><thead><tr><th>Matière</th><th>Maîtrise</th><th class="num">%</th><th class="num">Chapitres</th><th class="num">Acquises</th></tr></thead><tbody>' + rows + '</tbody></table></div></section>' +
+      '<section class="card span2"><h2>Annales et défis</h2><p>' + an.total.ok + ' exercices réussis, ' + (an.total.tried - an.total.ok) + ' à refaire.</p><div class="table-wrap"><table class="stats-table"><thead><tr><th>Matière</th><th>Avancement</th><th class="num">Réussis</th><th class="num">À refaire</th><th class="num">Total</th></tr></thead><tbody>' + deepRows + '</tbody></table></div></section>' +
+      '<section class="card span2"><h2>Brevets blancs</h2>' + (marks.length ? '<ul class="plain">' + marks.map(function (b) { return '<li>' + E.dayToDate(b.d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + ' · ' + esc(b.label) + ' : <strong>' + String(b.mark).replace('.', ',') + ' / 20</strong></li>'; }).join('') + '</ul>' : '<p class="muted">Pas encore de sujet terminé. <a href="#/brevet">Faire un brevet blanc</a></p>') + '</section>' +
       '<section class="card"><h2>Rythme conseillé</h2><ul class="plain">' +
       '<li><strong>' + plan.newPerDay + '</strong> nouvelles questions par jour</li>' +
       '<li><strong>' + plan.chaptersPerWeek + '</strong> ' + (plan.chaptersPerWeek > 1 ? 'nouveaux chapitres' : 'nouveau chapitre') + ' par semaine</li>' +
@@ -647,7 +668,8 @@
     if (!Store.current()) return viewWelcome();
     var parts = (location.hash || '#/').replace(/^#\/?/, '').split('/').filter(Boolean);
     var top = parts[0] || '';
-    var active = { '': '#/', matieres: '#/matieres', matiere: '#/matieres', chapitre: '#/matieres', session: '#/session', brevet: '#/brevet', suivi: '#/suivi', profil: '#/profil' }[top] || '#/';
+    var active = { '': '#/', matieres: '#/matieres', matiere: '#/matieres', chapitre: '#/matieres', session: '#/session', annales: '#/annales', annale: '#/annales', approfondir: '#/approfondir', blanc: '#/brevet', brevet: '#/brevet', suivi: '#/suivi', profil: '#/profil' }[top] || '#/';
+    if (top === 'annale' && /^[jp]-/.test(parts[1] || '')) active = '#/approfondir';
     if (top === 'session' && parts[1]) active = '#/matieres';
     renderNav(active);
     if (top === '') viewHome();
@@ -655,7 +677,12 @@
     else if (top === 'matiere') viewSubject(parts[1]);
     else if (top === 'chapitre') viewChapter(parts[1], parts[2]);
     else if (top === 'session') viewSession(parts[1], parts[2]);
-    else if (top === 'brevet') viewBrevet(parts[1]);
+    else if (top === 'brevet') viewBrevet();
+    else if (top === 'annales') A.viewList(parts[1]);
+    else if (top === 'annale') A.viewOne(parts[1]);
+    else if (top === 'approfondir') A.viewDeep(parts[1]);
+    else if (top === 'blanc') A.viewExam(parts[1], decodeURIComponent(parts[2] || ''));
+    else if (top === 'credits') A.viewCredits();
     else if (top === 'suivi') viewStats();
     else if (top === 'profil') viewProfile();
     else viewNotFound();

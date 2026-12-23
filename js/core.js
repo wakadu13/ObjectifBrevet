@@ -49,6 +49,11 @@
     chapters: [],
     byId: {},
 
+    /* Annales : index chargé au démarrage (annales/index.js), textes chargés matière par matière à la demande. */
+    annales: [],
+    textes: {},
+    annalesTexte: function (subjectId, textes) { OB.textes[subjectId] = textes; },
+
     /* Enregistre un chapitre (appelé par chaque fichier de data/). */
     add: function (ch) {
       if (OB.byId[ch.id]) throw new Error('Chapitre en double : ' + ch.id);
